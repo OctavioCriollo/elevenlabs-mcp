@@ -7,6 +7,13 @@
 >
 > This repository is no longer actively maintained.
 
+> [!NOTE]
+> **Fork maintained by OctavioCriollo.** Changes over upstream `c6dc168`:
+> - `voice_clone` works with `elevenlabs>=2.59`, which sends an omitted `labels` as `"null"` and gets `400 invalid_labels`; the tool now always sends a dictionary and accepts optional `labels`. It also no longer reads fields the IVC response does not return.
+> - `ELEVENLABS_MCP_ALLOWED_PATHS` adds input directories beyond `ELEVENLABS_MCP_BASE_PATH`.
+>
+> Install: `uvx --from git+https://github.com/OctavioCriollo/elevenlabs-mcp elevenlabs-mcp`
+
 <div class="title-block" style="text-align: center;" align="center">
 
   [![Discord Community](https://img.shields.io/badge/discord-@elevenlabs-000000.svg?style=for-the-badge&logo=discord&labelColor=000)](https://discord.gg/elevenlabs)
@@ -75,6 +82,7 @@ Try asking Claude:
 You can configure how the MCP server handles file outputs using these environment variables in your `claude_desktop_config.json`:
 
 - **`ELEVENLABS_MCP_BASE_PATH`**: Specify the base path for file operations (default: `~/Desktop`). This directory is also the security boundary for **input** files: any path passed to a tool that reads a local file (e.g. `speech_to_text`, `isolate_audio`, `speech_to_speech`, `video_to_music`, `upload_music_for_inpainting`) must resolve inside this directory, whether given as an absolute or relative path. Paths outside it — even if absolute and previously accepted — are rejected. Set this to a directory that contains everything you need to read from or write to.
+- **`ELEVENLABS_MCP_ALLOWED_PATHS`** (this fork): extra directories input files may be read from, separated by `;` on Windows and `:` elsewhere (for example `C:\;D:\`). Relative paths still resolve against `ELEVENLABS_MCP_BASE_PATH`.
 - **`ELEVENLABS_MCP_OUTPUT_MODE`**: Control how generated files are returned (default: `files`)
 
 #### Output Modes

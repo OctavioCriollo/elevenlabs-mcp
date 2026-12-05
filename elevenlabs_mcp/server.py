@@ -522,22 +522,32 @@ def get_voice(voice_id: str) -> McpVoice:
     """,
 )
 def voice_clone(
-    name: str, files: list[str], description: str | None = None
+    name: str,
+    files: list[str],
+    description: str | None = None,
+    labels: dict[str, str] | None = None,
 ) -> TextContent:
     with contextlib.ExitStack() as stack:
         input_files = [
             stack.enter_context(handle_input_file(file).open("rb")) for file in files
         ]
+        # elevenlabs>=2.59 serialises an omitted ``labels`` as the string "null",
+        # which the API rejects with ``invalid_labels``; always send a dictionary.
         voice = client.voices.ivc.create(
-            name=name, description=description, files=input_files
+            name=name,
+            description=description,
+            files=input_files,
+            labels=labels or {},
         )
 
+    # The IVC response carries only the id and verification state, not the
+    # voice's name, category or description.
     return TextContent(
         type="text",
-        text=f"""Voice cloned successfully: Name: {voice.name}
+        text=f"""Voice cloned successfully: Name: {name}
         ID: {voice.voice_id}
-        Category: {voice.category}
-        Description: {voice.description or "N/A"}""",
+        Requires verification: {voice.requires_verification}
+        Description: {description or "N/A"}""",
     )
 
 
