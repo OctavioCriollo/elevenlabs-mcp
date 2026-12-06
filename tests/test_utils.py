@@ -300,6 +300,37 @@ def test_handle_input_file_rejects_symlink_escape():
                 handle_input_file(str(symlink_path))
 
 
+def test_handle_input_file_accepts_extra_allowed_paths():
+    with tempfile.TemporaryDirectory() as base_dir, tempfile.TemporaryDirectory() as extra_dir:
+        base_path = Path(base_dir).resolve()
+        extra_file = Path(extra_dir).resolve() / "voice.mp3"
+        extra_file.write_bytes(b"\xff\xfb\x90\x64\x00")
+
+        env = {
+            "ELEVENLABS_MCP_BASE_PATH": str(base_path),
+            "ELEVENLABS_MCP_ALLOWED_PATHS": os.pathsep + str(Path(extra_dir)) + os.pathsep,
+        }
+        with patch.dict(os.environ, env):
+            assert handle_input_file(str(extra_file)) == extra_file
+
+
+def test_handle_input_file_extra_paths_still_reject_others():
+    with tempfile.TemporaryDirectory() as base_dir, tempfile.TemporaryDirectory() as extra_dir, tempfile.TemporaryDirectory() as outside_dir:
+        outside_file = Path(outside_dir).resolve() / "secret.mp3"
+        outside_file.write_bytes(b"\xff\xfb\x90\x64\x00")
+
+        env = {
+            "ELEVENLABS_MCP_BASE_PATH": str(Path(base_dir).resolve()),
+            "ELEVENLABS_MCP_ALLOWED_PATHS": str(Path(extra_dir).resolve()),
+        }
+        with patch.dict(os.environ, env):
+            with pytest.raises(ElevenLabsMcpError, match="outside of allowed directory"):
+                handle_input_file(str(outside_file))
+            # A relative path resolves against the base path, never an extra root.
+            with pytest.raises(ElevenLabsMcpError, match="outside of allowed directory"):
+                handle_input_file("../" + Path(outside_dir).name + "/secret.mp3")
+
+
 def test_handle_input_file_defaults_to_home_desktop():
     with tempfile.TemporaryDirectory() as outside_dir:
         outside_path = Path(outside_dir).resolve() / "secret.mp3"

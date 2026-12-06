@@ -188,9 +188,33 @@ def get_input_base_path() -> Path:
     return Path(os.path.expanduser(base)).resolve()
 
 
+def get_allowed_input_dirs() -> list[Path]:
+    """Directories input files may be read from: the base path plus any extra roots.
+
+    ``ELEVENLABS_MCP_ALLOWED_PATHS`` holds extra roots separated by ``os.pathsep``
+    (``;`` on Windows), so files on another drive can be used without moving the
+    base path, which also decides where generated files go by default.
+    """
+    dirs = [get_input_base_path()]
+    extra = os.environ.get("ELEVENLABS_MCP_ALLOWED_PATHS")
+    if extra and not looks_like_unsubstituted_template(extra):
+        for entry in extra.split(os.pathsep):
+            if entry.strip():
+                dirs.append(Path(os.path.expanduser(entry.strip())).resolve())
+    return dirs
+
+
 def handle_input_file(file_path: str, audio_content_check: bool = True) -> Path:
     base_dir = get_input_base_path()
-    path = resolve_resource_path(file_path, base_dir)
+    allowed_dirs = get_allowed_input_dirs()
+    # Relative paths always resolve against the base path; the result may then
+    # sit under any allowed root.
+    path = (base_dir / Path(file_path)).resolve()
+    if not any(path.is_relative_to(d) for d in allowed_dirs):
+        allowed = ", ".join(str(d) for d in allowed_dirs)
+        make_error(
+            f"Resource path ({path}) is outside of allowed directory {allowed}"
+        )
     if not path.exists() and path.parent.exists():
         parent_directory = path.parent
         similar_files = try_find_similar_files(path.name, parent_directory)
